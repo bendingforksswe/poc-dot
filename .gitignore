@@ -1,0 +1,16 @@
+# Configurazione locale
+.env
+
+# Rust
+server/target/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Output del simulatore
+output.wav
+
+# macOS
+.DS_Store

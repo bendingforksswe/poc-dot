@@ -1,7 +1,7 @@
 services:
   vad:
     build:
-      context: ./services/vad
+      context: ./vad
     environment:
       VAD_THRESHOLD: ${VAD_THRESHOLD:-0.5}
       VAD_MIN_SPEECH_MS: ${VAD_MIN_SPEECH_MS:-250}
@@ -20,7 +20,7 @@ services:
 
   stt:
     build:
-      context: ./services/stt
+      context: ./stt
     environment:
       WHISPER_MODEL: ${WHISPER_MODEL:-base}
       WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
@@ -43,7 +43,7 @@ services:
 
   tts:
     build:
-      context: ./services/tts
+      context: ./tts
     environment:
       PIPER_VOICE: ${PIPER_VOICE:-it_IT-paola-medium}
       PIPER_DATA_DIR: /models
