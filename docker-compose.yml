@@ -1,0 +1,119 @@
+services:
+  vad:
+    build:
+      context: ./services/vad
+    environment:
+      VAD_THRESHOLD: ${VAD_THRESHOLD:-0.5}
+      VAD_MIN_SPEECH_MS: ${VAD_MIN_SPEECH_MS:-250}
+    ports:
+      # Esposto solo su localhost per permettere `cargo run` nativo in sviluppo
+      - "127.0.0.1:${VAD_PORT:-8001}:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health').read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  stt:
+    build:
+      context: ./services/stt
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-it}
+      WHISPER_DOWNLOAD_ROOT: /models
+    volumes:
+      - stt_models:/models
+    ports:
+      # Esposto solo su localhost per permettere `cargo run` nativo in sviluppo
+      - "127.0.0.1:${STT_PORT:-8002}:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  tts:
+    build:
+      context: ./services/tts
+    environment:
+      PIPER_VOICE: ${PIPER_VOICE:-it_IT-paola-medium}
+      PIPER_DATA_DIR: /models
+    volumes:
+      - tts_models:/models
+    ports:
+      # Esposto solo su localhost per permettere `cargo run` nativo in sviluppo
+      - "127.0.0.1:${TTS_PORT:-8003}:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  server:
+    build:
+      context: ./server
+    environment:
+      SERVER_ADDR: 0.0.0.0:8080
+      RUST_LOG: ${RUST_LOG:-info,fossdot_server=debug}
+      VAD_URL: http://vad:8001
+      STT_URL: http://stt:8002
+      TTS_URL: http://tts:8003
+      LLM_MODE: ${LLM_MODE:-auto}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_SYSTEM_PROMPT: ${LLM_SYSTEM_PROMPT:-Sei FossDot, un assistente vocale domestico conciso e utile in italiano.}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      vad:
+        condition: service_healthy
+      stt:
+        condition: service_healthy
+      tts:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  # Servizio Ollama opzionale in container: avviare con `docker compose --profile local-llm up`
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+volumes:
+  stt_models:
+  tts_models:
+  ollama_data:
+
+networks:
+  fossdot-net:
+    driver: bridge
