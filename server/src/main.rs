@@ -1,5 +1,6 @@
 mod clients;
 mod config;
+mod db;
 mod ws;
 
 use axum::{
@@ -14,10 +15,12 @@ use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 use crate::{clients::ServiceClients, config::Config};
+use sqlx::postgres::PgPool;
 
 #[derive(Clone)]
 struct AppState {
     clients: ServiceClients,
+    db: PgPool,
 }
 
 #[tokio::main]
@@ -29,13 +32,22 @@ async fn main() {
 
     let cfg = Config::from_env();
     let bind_addr = cfg.server_addr.clone();
+    let db = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(5)
+        .connect_lazy(&cfg.database_url)
+        .expect("invalid DATABASE_URL");
     let state = AppState {
         clients: ServiceClients::new(cfg),
+        db,
     };
 
     let app = Router::new()
         .route("/health", get(health_handler))
         .route("/ws", get(ws_handler))
+        .route("/db/users", get(db_users_handler))
+        .route("/db/devices", get(db_devices_handler))
+        .route("/db/homes", get(db_homes_handler))
+        .route("/db/messages", get(db_messages_handler))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
@@ -62,6 +74,22 @@ async fn health_handler(State(state): State<AppState>) -> impl IntoResponse {
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| ws::handle_socket(socket, state.clients))
+}
+
+async fn db_users_handler(State(state): State<AppState>) -> impl IntoResponse {
+    db::users(&state.db).await
+}
+
+async fn db_devices_handler(State(state): State<AppState>) -> impl IntoResponse {
+    db::devices(&state.db).await
+}
+
+async fn db_homes_handler(State(state): State<AppState>) -> impl IntoResponse {
+    db::homes(&state.db).await
+}
+
+async fn db_messages_handler(State(state): State<AppState>) -> impl IntoResponse {
+    db::messages(&state.db).await
 }
 
 async fn shutdown_signal() {

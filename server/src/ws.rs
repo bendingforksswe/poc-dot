@@ -113,7 +113,14 @@ async fn process_utterance(
             && send_json(socket, &ServerMessage::Status { state: "idle" }).await;
     }
 
-    if !send_json(socket, &ServerMessage::Status { state: "processing" }).await {
+    if !send_json(
+        socket,
+        &ServerMessage::Status {
+            state: "processing",
+        },
+    )
+    .await
+    {
         return false;
     }
 

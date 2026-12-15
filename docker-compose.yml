@@ -68,6 +68,7 @@ services:
     environment:
       SERVER_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info,fossdot_server=debug}
+      DATABASE_URL: postgres://${POSTGRES_USER:-fossdot}:${POSTGRES_PASSWORD:-fossdot}@postgres:5432/${POSTGRES_DB:-fossdot}
       VAD_URL: http://vad:8001
       STT_URL: http://stt:8002
       TTS_URL: http://tts:8003
@@ -86,6 +87,8 @@ services:
       stt:
         condition: service_healthy
       tts:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
