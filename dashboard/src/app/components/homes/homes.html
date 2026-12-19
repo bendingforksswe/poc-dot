@@ -1,7 +1,9 @@
 <h2>Homes</h2>
 
+<button mat-raised-button color="primary" type="button" (click)="addHome()">+ Add</button>
+
 <mat-grid-list cols="3" rowHeight="160px" gutterSize="16px">
-  @for (home of (homes$ | async) ?? []; track home.id) {
+  @for (home of homes(); track home.id) {
     <mat-grid-tile>
       <mat-card>
         <mat-card-header>

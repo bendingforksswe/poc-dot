@@ -3,42 +3,55 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Device } from '../model/device';
 import { Home } from '../model/home';
+import { User } from '../model/user';
 
 @Service()
 export class DataService {
 
-    private readonly endpoint: string = "";
+    private readonly endpoint: string = "http://localhost:8081/api";
 
     private readonly http: HttpClient = inject(HttpClient);
 
     constructor() {}
 
     public getDevices(): Observable<Device[]> {
-        return this.http.get<Device[]>(this.endpoint + "/db/devices");
+        return this.http.get<Device[]>(this.endpoint + "/devices");
     }
 
     public getDevice(id: string): Observable<Device> {
-        return this.http.get<Device>(this.endpoint + "/db/devices/device/" + id);
+        return this.http.get<Device>(this.endpoint + "/devices/device/" + id);
     }
 
     public getHomes(): Observable<Home[]> {
-        return this.http.get<Home[]>(this.endpoint + "/db/homes");
+        return this.http.get<Home[]>(this.endpoint + "/homes");
     }
 
     public getHome(id: string): Observable<Home> {
-        return this.http.get<Home>(this.endpoint + "/db/homes/home/" + id);
+        return this.http.get<Home>(this.endpoint + "/homes/home/" + id);
+    }
+
+    public addHome(home: Partial<Home> & { owner_id: string; name: string }): Observable<Home> {
+        return this.http.post<Home>(this.endpoint + "/homes/home", home);
+    }
+
+    public updateHome(id: string, home: Partial<Omit<Home, "id">>): Observable<Home> {
+        return this.http.put<Home>(this.endpoint + "/homes/home/" + id, home);
+    }
+
+    public deleteHome(id: string): Observable<void> {
+        return this.http.delete<void>(this.endpoint + "/homes/home/" + id);
     }
 
     public getMessages() {
-        return this.http.get(this.endpoint + "/db/messages");
+        return this.http.get(this.endpoint + "/messages");
     }
 
-    public getUsers() {
-        return this.http.get(this.endpoint + "/db/users");
+    public getUsers(): Observable<User[]> {
+        return this.http.get<User[]>(this.endpoint + "/users");
     }
 
     public getUser(id: string) {
-        return this.http.get(this.endpoint + "/db/users/user/" + id);
+        return this.http.get(this.endpoint + "/users/user/" + id);
     }
 
 }

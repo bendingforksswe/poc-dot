@@ -1,0 +1,32 @@
+<h2 mat-dialog-title>Add home</h2>
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content>
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" required />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Name is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Owner</mat-label>
+      <mat-select formControlName="ownerId" required>
+        @for (user of users; track user.id) {
+          <mat-option [value]="user.id">
+            {{ user.display_name || user.email }}
+          </mat-option>
+        }
+      </mat-select>
+      @if (form.controls.ownerId.hasError('required')) {
+        <mat-error>Owner is required</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()">Cancel</button>
+    <button mat-raised-button color="primary" type="submit" [disabled]="form.invalid || saving">
+      Add
+    </button>
+  </mat-dialog-actions>
+</form>

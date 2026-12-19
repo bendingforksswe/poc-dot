@@ -7,7 +7,7 @@ use axum::{
     extract::{Path, State, WebSocketUpgrade},
     http::StatusCode,
     response::IntoResponse,
-    routing::get,
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use tower_http::trace::TraceLayer;
@@ -45,13 +45,19 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health_handler))
         .route("/ws", get(ws_handler))
-        .route("/db/users", get(db_users_handler))
-        .route("/db/users/user/:id", get(db_user_handler))
-        .route("/db/devices", get(db_devices_handler))
-        .route("/db/devices/device/:id", get(db_device_handler))
-        .route("/db/homes", get(db_homes_handler))
-        .route("/db/homes/home/:id", get(db_home_handler))
-        .route("/db/messages", get(db_messages_handler))
+        .route("/users", get(db_users_handler))
+        .route("/users/user/:id", get(db_user_handler))
+        .route("/devices", get(db_devices_handler))
+        .route("/devices/device/:id", get(db_device_handler))
+        .route("/homes", get(db_homes_handler))
+        .route("/homes/home", post(post_home_handler))
+        .route(
+            "/homes/home/:id",
+            get(db_home_handler)
+                .put(put_home_handler)
+                .delete(delete_home_handler),
+        )
+        .route("/messages", get(db_messages_handler))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
@@ -105,6 +111,28 @@ async fn db_homes_handler(State(state): State<AppState>) -> impl IntoResponse {
 
 async fn db_home_handler(State(state): State<AppState>, Path(id): Path<Uuid>) -> impl IntoResponse {
     db::home(&state.db, id).await
+}
+
+async fn post_home_handler(
+    State(state): State<AppState>,
+    Json(input): Json<db::HomeInput>,
+) -> impl IntoResponse {
+    db::create_home(&state.db, input).await
+}
+
+async fn put_home_handler(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<db::HomeUpdate>,
+) -> impl IntoResponse {
+    db::upsert_home(&state.db, id, input).await
+}
+
+async fn delete_home_handler(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> impl IntoResponse {
+    db::delete_home(&state.db, id).await
 }
 
 async fn db_messages_handler(State(state): State<AppState>) -> impl IntoResponse {

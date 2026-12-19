@@ -15,8 +15,18 @@ describe('Homes', () => {
     const fixture = TestBed.createComponent(Homes);
     fixture.detectChanges();
 
-    const request = TestBed.inject(HttpTestingController).expectOne('/db/homes');
+    const request = TestBed.inject(HttpTestingController).expectOne('/homes');
     expect(request.request.method).toBe('GET');
     request.flush([]);
+  });
+
+  it('renders an add button', () => {
+    const fixture = TestBed.createComponent(Homes);
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button');
+    expect(button?.textContent?.trim()).toBe('+ Add');
+
+    TestBed.inject(HttpTestingController).expectOne('/homes').flush([]);
   });
 });

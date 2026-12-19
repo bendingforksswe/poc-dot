@@ -15,7 +15,7 @@ describe('Devices', () => {
     const fixture = TestBed.createComponent(Devices);
     fixture.detectChanges();
 
-    const request = TestBed.inject(HttpTestingController).expectOne('/db/devices');
+    const request = TestBed.inject(HttpTestingController).expectOne('/devices');
     expect(request.request.method).toBe('GET');
     request.flush([]);
   });
