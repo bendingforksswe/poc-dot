@@ -16,6 +16,20 @@ VALUES
         'Bob',
         'https://zitadel.example.com',
         'bob-zitadel-subject'
+    ),
+    (
+        '33333333-3333-4333-8333-333333333333',
+        'carol@example.com',
+        'Carol',
+        'https://authentik.example.com',
+        'carol-authentik-subject'
+    ),
+    (
+        '66666666-6666-4666-8666-666666666666',
+        'trudy@example.com',
+        'Trudy',
+        'https://anonymous.example.com',
+        'trudy-anonymous-subject'
     )
 ON CONFLICT (id) DO NOTHING;
 
@@ -30,6 +44,16 @@ VALUES
         '22222222-2222-4222-8222-222222222222',
         '# Profilo di Bob' || E'\n\n' ||
         'Lavora soprattutto dal soggiorno.'
+    ),
+    (
+        '33333333-3333-4333-8333-333333333333',
+        '# Profilo di Carol' || E'\n\n' ||
+        'Preferisce comandi diretti e risposte concise.'
+    ),
+    (
+        '66666666-6666-4666-8666-666666666666',
+        '# Profilo di Trudy' || E'\n\n' ||
+        'Gestisce più abitazioni e controlla spesso camere da letto e cucina.'
     )
 ON CONFLICT (user_id) DO NOTHING;
 
@@ -84,6 +108,21 @@ VALUES
         'ffffffff-ffff-4fff-8fff-ffffffffffff',
         '22222222-2222-4222-8222-222222222222',
         'Casa di Bob'
+    ),
+    (
+        '55555555-5555-4555-8555-555555555555',
+        '33333333-3333-4333-8333-333333333333',
+        'Ufficio di Carol'
+    ),
+    (
+        '77777777-7777-4777-8777-777777777777',
+        '66666666-6666-4666-8666-666666666666',
+        'Casa principale di Trudy'
+    ),
+    (
+        '88888888-8888-4888-8888-888888888888',
+        '66666666-6666-4666-8666-666666666666',
+        'Casa vacanze di Trudy'
     )
 ON CONFLICT (id) DO NOTHING;
 
@@ -92,12 +131,62 @@ VALUES
     (
         '10000000-0000-4000-8000-000000000001',
         'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
-        'Soggiorno'
+        'Soggiorno Alice'
     ),
     (
         '20000000-0000-4000-8000-000000000002',
         'ffffffff-ffff-4fff-8fff-ffffffffffff',
-        'Studio'
+        'Studio Bob'
+    ),
+    (
+        '10000000-0000-4000-8000-000000000003',
+        'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        'Camera da letto Alice'
+    ),
+    (
+        '10000000-0000-4000-8000-000000000004',
+        'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        'Cucina Alice'
+    ),
+    (
+        '20000000-0000-4000-8000-000000000005',
+        'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        'Soggiorno Bob'
+    ),
+    (
+        '20000000-0000-4000-8000-000000000006',
+        'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        'Camera da letto Bob'
+    ),
+    (
+        '50000000-0000-4000-8000-000000000001',
+        '55555555-5555-4555-8555-555555555555',
+        'Studio Carol'
+    ),
+    (
+        '50000000-0000-4000-8000-000000000002',
+        '55555555-5555-4555-8555-555555555555',
+        'Coworking Carol'
+    ),
+    (
+        '70000000-0000-4000-8000-000000000001',
+        '77777777-7777-4777-8777-777777777777',
+        'Soggiorno principale Trudy'
+    ),
+    (
+        '70000000-0000-4000-8000-000000000002',
+        '77777777-7777-4777-8777-777777777777',
+        'Studio Trudy'
+    ),
+    (
+        '80000000-0000-4000-8000-000000000001',
+        '88888888-8888-4888-8888-888888888888',
+        'Terrazza Trudy'
+    ),
+    (
+        '80000000-0000-4000-8000-000000000002',
+        '88888888-8888-4888-8888-888888888888',
+        'Camera ospiti Trudy'
     )
 ON CONFLICT (id) DO NOTHING;
 
@@ -115,6 +204,76 @@ VALUES
         '22222222-2222-4222-8222-222222222222',
         '20000000-0000-4000-8000-000000000002',
         'FossDot Bob',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '30000000-0000-4000-8000-000000000005',
+        '11111111-1111-4111-8111-111111111111',
+        '10000000-0000-4000-8000-000000000003',
+        'FossDot Alice Camera',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '30000000-0000-4000-8000-000000000006',
+        '11111111-1111-4111-8111-111111111111',
+        '10000000-0000-4000-8000-000000000004',
+        'FossDot Alice Cucina',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '40000000-0000-4000-8000-000000000007',
+        '22222222-2222-4222-8222-222222222222',
+        '20000000-0000-4000-8000-000000000005',
+        'FossDot Bob Soggiorno',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '40000000-0000-4000-8000-000000000008',
+        '22222222-2222-4222-8222-222222222222',
+        '20000000-0000-4000-8000-000000000006',
+        'FossDot Bob Camera',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '50000000-0000-4000-8000-000000000003',
+        '33333333-3333-4333-8333-333333333333',
+        '50000000-0000-4000-8000-000000000001',
+        'FossDot Carol Soggiorno',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '50000000-0000-4000-8000-000000000004',
+        '33333333-3333-4333-8333-333333333333',
+        '50000000-0000-4000-8000-000000000002',
+        'FossDot Carol Cucina',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '60000000-0000-4000-8000-000000000001',
+        '66666666-6666-4666-8666-666666666666',
+        '70000000-0000-4000-8000-000000000001',
+        'FossDot Trudy Soggiorno',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '60000000-0000-4000-8000-000000000002',
+        '66666666-6666-4666-8666-666666666666',
+        '70000000-0000-4000-8000-000000000002',
+        'FossDot Trudy Studio',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '60000000-0000-4000-8000-000000000003',
+        '66666666-6666-4666-8666-666666666666',
+        '80000000-0000-4000-8000-000000000001',
+        'FossDot Trudy Terrazza',
+        '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
+    ),
+    (
+        '60000000-0000-4000-8000-000000000004',
+        '66666666-6666-4666-8666-666666666666',
+        '80000000-0000-4000-8000-000000000002',
+        'FossDot Trudy Ospiti',
         '{"provider": "mock", "voice": "it_IT-paola-medium"}'::jsonb
     )
 ON CONFLICT (id) DO NOTHING;

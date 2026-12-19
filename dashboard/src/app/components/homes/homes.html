@@ -5,7 +5,13 @@
 <mat-grid-list cols="3" rowHeight="160px" gutterSize="16px">
   @for (home of homes(); track home.id) {
     <mat-grid-tile>
-      <mat-card>
+      <mat-card
+        role="button"
+        tabindex="0"
+        (click)="openHome(home)"
+        (keydown.enter)="openHome(home)"
+        (keydown.space)="openHome(home); $event.preventDefault()"
+      >
         <mat-card-header>
           <mat-card-title>{{ home.name }}</mat-card-title>
           <mat-card-subtitle>{{ home.id }}</mat-card-subtitle>
@@ -13,6 +19,16 @@
         <mat-card-content>
           <p><strong>Owner:</strong> {{ home.owner_id }}</p>
         </mat-card-content>
+        <mat-card-actions align="end">
+          <button
+            mat-button
+            color="warn"
+            type="button"
+            (click)="removeHome(home); $event.stopPropagation()"
+            (keydown.enter)="$event.stopPropagation()"
+            (keydown.space)="$event.stopPropagation(); $event.preventDefault()"
+          >Remove</button>
+        </mat-card-actions>
       </mat-card>
     </mat-grid-tile>
   }

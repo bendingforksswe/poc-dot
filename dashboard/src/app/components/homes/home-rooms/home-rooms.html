@@ -1,0 +1,30 @@
+<a mat-button routerLink="/homes">Back to homes</a>
+
+<h2>Rooms</h2>
+
+<button mat-raised-button color="primary" type="button" (click)="addRoom()">+ Add</button>
+
+@if (rooms().length === 0) {
+  <p>No rooms found for this home.</p>
+} @else {
+  <mat-grid-list cols="3" rowHeight="160px" gutterSize="16px">
+    @for (room of rooms(); track room.id) {
+      <mat-grid-tile>
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>{{ room.name }}</mat-card-title>
+            <mat-card-subtitle>{{ room.id }}</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-actions align="end">
+            <button
+              mat-button
+              color="warn"
+              type="button"
+              (click)="removeRoom(room)"
+            >Remove</button>
+          </mat-card-actions>
+        </mat-card>
+      </mat-grid-tile>
+    }
+  </mat-grid-list>
+}

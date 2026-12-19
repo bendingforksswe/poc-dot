@@ -8,6 +8,10 @@ mat-card {
   box-sizing: border-box;
 }
 
+mat-card[role="button"] {
+  cursor: pointer;
+}
+
 mat-card-content p {
   overflow-wrap: anywhere;
 }

@@ -1,0 +1,13 @@
+:host {
+  display: block;
+}
+
+mat-card {
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  box-sizing: border-box;
+}
+
+button[mat-raised-button] {
+  margin-bottom: 16px;
+}

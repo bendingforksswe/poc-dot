@@ -69,6 +69,18 @@ pub struct Room {
     pub name: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct RoomInput {
+    pub home_id: Uuid,
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RoomUpdate {
+    pub home_id: Option<Uuid>,
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct Device {
     pub id: Uuid,
@@ -231,6 +243,118 @@ pub async fn delete_home(pool: &PgPool, id: Uuid) -> impl IntoResponse {
     }
 }
 
+pub async fn rooms(pool: &PgPool) -> impl IntoResponse {
+    let result = sqlx::query_as::<_, Room>("SELECT id, home_id, name FROM rooms")
+        .fetch_all(pool)
+        .await;
+    typed_query_response(result)
+}
+
+pub async fn rooms_in_home(pool: &PgPool, home_id: Uuid) -> impl IntoResponse {
+    let result =
+        sqlx::query_as::<_, Room>("SELECT id, home_id, name FROM rooms WHERE home_id = $1")
+            .bind(home_id)
+            .fetch_all(pool)
+            .await;
+    typed_query_response(result)
+}
+
+pub async fn room(pool: &PgPool, id: Uuid) -> impl IntoResponse {
+    let result = sqlx::query_as::<_, Room>("SELECT id, home_id, name FROM rooms WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await;
+    typed_optional_query_response(result)
+}
+
+pub async fn create_room(pool: &PgPool, input: RoomInput) -> impl IntoResponse {
+    let id = Uuid::new_v4();
+    let result = sqlx::query_as::<_, Room>(
+        "INSERT INTO rooms (id, home_id, name) VALUES ($1, $2, $3)
+         RETURNING id, home_id, name",
+    )
+    .bind(id)
+    .bind(input.home_id)
+    .bind(input.name)
+    .fetch_one(pool)
+    .await;
+
+    match result {
+        Ok(room) => (StatusCode::CREATED, Json(room)).into_response(),
+        Err(error) => mutation_error_response(error),
+    }
+}
+
+pub async fn upsert_room(pool: &PgPool, id: Uuid, input: RoomUpdate) -> impl IntoResponse {
+    let existing = sqlx::query_as::<_, Room>("SELECT id, home_id, name FROM rooms WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await;
+
+    let existing = match existing {
+        Ok(room) => room,
+        Err(error) => return mutation_error_response(error),
+    };
+    let status = if existing.is_some() {
+        StatusCode::OK
+    } else {
+        StatusCode::CREATED
+    };
+
+    let (home_id, name) = match existing {
+        Some(room) => (
+            input.home_id.unwrap_or(room.home_id),
+            input.name.unwrap_or(room.name),
+        ),
+        None => match (input.home_id, input.name) {
+            (Some(home_id), Some(name)) => (home_id, name),
+            _ => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(
+                        serde_json::json!({ "error": "home_id and name are required to create a room" }),
+                    ),
+                )
+                    .into_response()
+            }
+        },
+    };
+
+    let result = sqlx::query_as::<_, Room>(
+        "INSERT INTO rooms (id, home_id, name) VALUES ($1, $2, $3)
+         ON CONFLICT (id) DO UPDATE
+         SET home_id = EXCLUDED.home_id, name = EXCLUDED.name
+         RETURNING id, home_id, name",
+    )
+    .bind(id)
+    .bind(home_id)
+    .bind(name)
+    .fetch_one(pool)
+    .await;
+
+    match result {
+        Ok(room) => (status, Json(room)).into_response(),
+        Err(error) => mutation_error_response(error),
+    }
+}
+
+pub async fn delete_room(pool: &PgPool, id: Uuid) -> impl IntoResponse {
+    let result = sqlx::query("DELETE FROM rooms WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await;
+
+    match result {
+        Ok(result) if result.rows_affected() > 0 => StatusCode::NO_CONTENT.into_response(),
+        Ok(_) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "not found" })),
+        )
+            .into_response(),
+        Err(error) => mutation_error_response(error),
+    }
+}
+
 pub async fn messages(pool: &PgPool) -> impl IntoResponse {
     let result = sqlx::query_as::<_, ConversationMessage>(
         "SELECT id, device_id, user_id, role, content, metadata, created_at FROM conversation_messages",
@@ -275,14 +399,12 @@ fn mutation_error_response(error: sqlx::Error) -> axum::response::Response {
         match database_error.code().as_deref() {
             Some("23505") => (
                 StatusCode::CONFLICT,
-                Json(serde_json::json!({ "error": "home already exists" })),
+                Json(serde_json::json!({ "error": "resource already exists" })),
             )
                 .into_response(),
             Some("23503") => (
                 StatusCode::BAD_REQUEST,
-                Json(
-                    serde_json::json!({ "error": "owner_id does not reference an existing user" }),
-                ),
+                Json(serde_json::json!({ "error": "referenced record does not exist" })),
             )
                 .into_response(),
             _ => (

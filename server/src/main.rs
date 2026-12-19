@@ -57,6 +57,15 @@ async fn main() {
                 .put(put_home_handler)
                 .delete(delete_home_handler),
         )
+        .route("/rooms", get(db_rooms_handler))
+        .route("/rooms/in-home/:home_id", get(db_rooms_in_home_handler))
+        .route("/rooms/room", post(post_room_handler))
+        .route(
+            "/rooms/room/:id",
+            get(db_room_handler)
+                .put(put_room_handler)
+                .delete(delete_room_handler),
+        )
         .route("/messages", get(db_messages_handler))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
@@ -133,6 +142,43 @@ async fn delete_home_handler(
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
     db::delete_home(&state.db, id).await
+}
+
+async fn db_rooms_handler(State(state): State<AppState>) -> impl IntoResponse {
+    db::rooms(&state.db).await
+}
+
+async fn db_rooms_in_home_handler(
+    State(state): State<AppState>,
+    Path(home_id): Path<Uuid>,
+) -> impl IntoResponse {
+    db::rooms_in_home(&state.db, home_id).await
+}
+
+async fn db_room_handler(State(state): State<AppState>, Path(id): Path<Uuid>) -> impl IntoResponse {
+    db::room(&state.db, id).await
+}
+
+async fn post_room_handler(
+    State(state): State<AppState>,
+    Json(input): Json<db::RoomInput>,
+) -> impl IntoResponse {
+    db::create_room(&state.db, input).await
+}
+
+async fn put_room_handler(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<db::RoomUpdate>,
+) -> impl IntoResponse {
+    db::upsert_room(&state.db, id, input).await
+}
+
+async fn delete_room_handler(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> impl IntoResponse {
+    db::delete_room(&state.db, id).await
 }
 
 async fn db_messages_handler(State(state): State<AppState>) -> impl IntoResponse {

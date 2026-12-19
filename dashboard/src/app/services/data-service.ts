@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Device } from '../model/device';
 import { Home } from '../model/home';
+import { Room } from '../model/room';
 import { User } from '../model/user';
 
 @Service()
@@ -40,6 +41,30 @@ export class DataService {
 
     public deleteHome(id: string): Observable<void> {
         return this.http.delete<void>(this.endpoint + "/homes/home/" + id);
+    }
+
+    public getRooms(): Observable<Room[]> {
+        return this.http.get<Room[]>(this.endpoint + "/rooms");
+    }
+
+    public getRoomsInHome(homeId: string): Observable<Room[]> {
+        return this.http.get<Room[]>(this.endpoint + "/rooms/in-home/" + homeId);
+    }
+
+    public getRoom(id: string): Observable<Room> {
+        return this.http.get<Room>(this.endpoint + "/rooms/room/" + id);
+    }
+
+    public addRoom(room: Partial<Room> & { home_id: string; name: string }): Observable<Room> {
+        return this.http.post<Room>(this.endpoint + "/rooms/room", room);
+    }
+
+    public updateRoom(id: string, room: Partial<Omit<Room, "id">>): Observable<Room> {
+        return this.http.put<Room>(this.endpoint + "/rooms/room/" + id, room);
+    }
+
+    public deleteRoom(id: string): Observable<void> {
+        return this.http.delete<void>(this.endpoint + "/rooms/room/" + id);
     }
 
     public getMessages() {
