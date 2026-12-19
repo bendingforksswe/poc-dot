@@ -1,0 +1,33 @@
+<div class="dashboard-layout">
+  <mat-toolbar class="top-header">
+    <div class="logo" aria-label="Fossdot dashboard">
+      <span class="logo-mark" aria-hidden="true">F</span>
+      <span class="logo-name">Fossdot</span>
+    </div>
+  </mat-toolbar>
+
+  <mat-sidenav-container class="dashboard-body">
+    <mat-sidenav mode="side" opened class="sidebar" [fixedInViewport]="false">
+      <nav aria-label="Primary navigation">
+        <mat-nav-list>
+          <a mat-list-item routerLink="/homes" routerLinkActive="active">
+            <mat-icon matListItemIcon aria-hidden="true">home</mat-icon>
+            <span matListItemTitle>Homes</span>
+          </a>
+          <a mat-list-item routerLink="/devices" routerLinkActive="active">
+            <mat-icon matListItemIcon aria-hidden="true">devices</mat-icon>
+            <span matListItemTitle>Devices</span>
+          </a>
+          <a mat-list-item routerLink="/mcp" routerLinkActive="active">
+            <mat-icon matListItemIcon aria-hidden="true">tune</mat-icon>
+            <span matListItemTitle>MCP configuration</span>
+          </a>
+        </mat-nav-list>
+      </nav>
+    </mat-sidenav>
+
+    <main class="dashboard-main">
+      <router-outlet />
+    </main>
+  </mat-sidenav-container>
+</div>

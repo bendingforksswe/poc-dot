@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+mat-card {
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+mat-card-content p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,17 @@
+<h2>Homes</h2>
+
+<mat-grid-list cols="3" rowHeight="160px" gutterSize="16px">
+  @for (home of (homes$ | async) ?? []; track home.id) {
+    <mat-grid-tile>
+      <mat-card>
+        <mat-card-header>
+          <mat-card-title>{{ home.name }}</mat-card-title>
+          <mat-card-subtitle>{{ home.id }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <p><strong>Owner:</strong> {{ home.owner_id }}</p>
+        </mat-card-content>
+      </mat-card>
+    </mat-grid-tile>
+  }
+</mat-grid-list>

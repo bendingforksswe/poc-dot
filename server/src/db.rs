@@ -87,6 +87,16 @@ pub async fn users(pool: &PgPool) -> impl IntoResponse {
     typed_query_response(result)
 }
 
+pub async fn user(pool: &PgPool, id: Uuid) -> impl IntoResponse {
+    let result = sqlx::query_as::<_, User>(
+        "SELECT id, email, display_name, idp_issuer, idp_subject, created_at FROM users WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await;
+    typed_optional_query_response(result)
+}
+
 pub async fn devices(pool: &PgPool) -> impl IntoResponse {
     let result = sqlx::query_as::<_, Device>(
         "SELECT id, user_id, room_id, name, llm_config, created_at FROM devices",
@@ -96,11 +106,29 @@ pub async fn devices(pool: &PgPool) -> impl IntoResponse {
     typed_query_response(result)
 }
 
+pub async fn device(pool: &PgPool, id: Uuid) -> impl IntoResponse {
+    let result = sqlx::query_as::<_, Device>(
+        "SELECT id, user_id, room_id, name, llm_config, created_at FROM devices WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await;
+    typed_optional_query_response(result)
+}
+
 pub async fn homes(pool: &PgPool) -> impl IntoResponse {
     let result = sqlx::query_as::<_, Home>("SELECT id, owner_id, name FROM homes")
         .fetch_all(pool)
         .await;
     typed_query_response(result)
+}
+
+pub async fn home(pool: &PgPool, id: Uuid) -> impl IntoResponse {
+    let result = sqlx::query_as::<_, Home>("SELECT id, owner_id, name FROM homes WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await;
+    typed_optional_query_response(result)
 }
 
 pub async fn messages(pool: &PgPool) -> impl IntoResponse {
@@ -116,6 +144,24 @@ fn typed_query_response<T: Serialize>(
 ) -> axum::response::Response {
     match result {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": error.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+fn typed_optional_query_response<T: Serialize>(
+    result: Result<Option<T>, sqlx::Error>,
+) -> axum::response::Response {
+    match result {
+        Ok(Some(row)) => (StatusCode::OK, Json(row)).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "not found" })),
+        )
+            .into_response(),
         Err(error) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": error.to_string() })),

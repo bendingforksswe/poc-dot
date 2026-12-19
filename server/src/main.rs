@@ -4,7 +4,7 @@ mod db;
 mod ws;
 
 use axum::{
-    extract::{State, WebSocketUpgrade},
+    extract::{Path, State, WebSocketUpgrade},
     http::StatusCode,
     response::IntoResponse,
     routing::get,
@@ -13,6 +13,7 @@ use axum::{
 use tower_http::trace::TraceLayer;
 use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+use uuid::Uuid;
 
 use crate::{clients::ServiceClients, config::Config};
 use sqlx::postgres::PgPool;
@@ -34,8 +35,8 @@ async fn main() {
     let bind_addr = cfg.server_addr.clone();
     let db = sqlx::postgres::PgPoolOptions::new()
         .max_connections(5)
-        .connect_lazy(&cfg.database_url)
-        .expect("invalid DATABASE_URL");
+        .connect_lazy(&cfg.db_url)
+        .expect("invalid DB_URL");
     let state = AppState {
         clients: ServiceClients::new(cfg),
         db,
@@ -45,8 +46,11 @@ async fn main() {
         .route("/health", get(health_handler))
         .route("/ws", get(ws_handler))
         .route("/db/users", get(db_users_handler))
+        .route("/db/users/user/:id", get(db_user_handler))
         .route("/db/devices", get(db_devices_handler))
+        .route("/db/devices/device/:id", get(db_device_handler))
         .route("/db/homes", get(db_homes_handler))
+        .route("/db/homes/home/:id", get(db_home_handler))
         .route("/db/messages", get(db_messages_handler))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
@@ -80,12 +84,27 @@ async fn db_users_handler(State(state): State<AppState>) -> impl IntoResponse {
     db::users(&state.db).await
 }
 
+async fn db_user_handler(State(state): State<AppState>, Path(id): Path<Uuid>) -> impl IntoResponse {
+    db::user(&state.db, id).await
+}
+
 async fn db_devices_handler(State(state): State<AppState>) -> impl IntoResponse {
     db::devices(&state.db).await
 }
 
+async fn db_device_handler(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> impl IntoResponse {
+    db::device(&state.db, id).await
+}
+
 async fn db_homes_handler(State(state): State<AppState>) -> impl IntoResponse {
     db::homes(&state.db).await
+}
+
+async fn db_home_handler(State(state): State<AppState>, Path(id): Path<Uuid>) -> impl IntoResponse {
+    db::home(&state.db, id).await
 }
 
 async fn db_messages_handler(State(state): State<AppState>) -> impl IntoResponse {

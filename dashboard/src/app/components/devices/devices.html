@@ -1,0 +1,20 @@
+<h2>Devices</h2>
+
+<mat-grid-list cols="3" rowHeight="240px" gutterSize="16px">
+  @for (device of (devices$ | async) ?? []; track device.id) {
+    <mat-grid-tile>
+      <mat-card>
+        <mat-card-header>
+          <mat-card-title>{{ device.name }}</mat-card-title>
+          <mat-card-subtitle>{{ device.id }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <p><strong>User:</strong> {{ device.user_id }}</p>
+          <p><strong>Room:</strong> {{ device.room_id ?? 'Unassigned' }}</p>
+          <p><strong>LLM config:</strong> {{ device.llm_config | json }}</p>
+          <p><strong>Created:</strong> {{ device.created_at }}</p>
+        </mat-card-content>
+      </mat-card>
+    </mat-grid-tile>
+  }
+</mat-grid-list>

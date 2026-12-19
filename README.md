@@ -7,6 +7,7 @@ Prototipo della pipeline vocale lato server per la **RTB** del progetto FossDot 
 Questo ambiente dimostra l'integrazione end-to-end delle tecnologie scelte per il lato server:
 
 - **Bridging Server (`server`)**: Rust con **Axum** e **Tokio** (gestione asincrona WebSocket con frame binari PCM 16 kHz 16-bit mono e frame JSON di controllo);
+- **Dashboard web** (`dashboard`): **Angular** (gestione dell'ecosistema da interfaccia web)
 - **VAD (`vad`)**: Python/FastAPI con **Silero VAD** (rilevamento del parlato e taglio dei silenzi);
 - **STT (`stt`)**: Python/FastAPI con **Faster-Whisper** (`base`, `int8` su CPU, caching su volume Docker);
 - **TTS (`tts`)**: Python/FastAPI con **Piper TTS** (voce italiana `it_IT-paola-medium`, caching su volume Docker);

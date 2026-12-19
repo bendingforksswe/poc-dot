@@ -20,7 +20,7 @@ impl LlmMode {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub server_addr: String,
-    pub database_url: String,
+    pub db_url: String,
     pub vad_url: String,
     pub stt_url: String,
     pub tts_url: String,
@@ -37,8 +37,8 @@ impl Config {
     pub fn from_env() -> Self {
         Self {
             server_addr: env_or("SERVER_ADDR", "0.0.0.0:8080"),
-            database_url: env_or(
-                "DATABASE_URL",
+            db_url: env_or(
+                "DB_URL",
                 "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot",
             ),
             vad_url: env_or("VAD_URL", "http://127.0.0.1:8001"),
@@ -84,7 +84,7 @@ mod tests {
     fn auto_mode_uses_mock_when_key_empty() {
         let cfg = Config {
             server_addr: "0.0.0.0:8080".into(),
-            database_url: "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot".into(),
+            db_url: "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot".into(),
             vad_url: "http://vad:8001".into(),
             stt_url: "http://stt:8002".into(),
             tts_url: "http://tts:8003".into(),
@@ -101,7 +101,7 @@ mod tests {
     fn openai_mode_never_uses_mock() {
         let cfg = Config {
             server_addr: "0.0.0.0:8080".into(),
-            database_url: "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot".into(),
+            db_url: "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot".into(),
             vad_url: "http://vad:8001".into(),
             stt_url: "http://stt:8002".into(),
             tts_url: "http://tts:8003".into(),
