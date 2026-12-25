@@ -23,7 +23,8 @@ def _voice_urls(voice_name: str) -> tuple[str, str]:
         lang = locale.split("_")[0]
     except ValueError as exc:
         raise ValueError(
-            f"Invalid PIPER_VOICE format '{voice_name}', expected '<lang>_<REGION>-<speaker>-<quality>'"
+            f"Invalid PIPER_VOICE format '{voice_name}', "
+            "expected '<lang>_<REGION>-<speaker>-<quality>'"
         ) from exc
 
     base = f"{HF_VOICES_BASE}/{lang}/{locale}/{speaker}/{quality}/{voice_name}"

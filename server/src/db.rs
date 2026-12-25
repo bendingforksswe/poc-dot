@@ -16,6 +16,7 @@ pub struct User {
     pub created_at: DateTime<Utc>,
 }
 
+#[allow(dead_code)] // non ancora usata nel PoC
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct UserContext {
     pub user_id: Uuid,
@@ -23,6 +24,7 @@ pub struct UserContext {
     pub updated_at: DateTime<Utc>,
 }
 
+#[allow(dead_code)] // non ancora usata nel PoC
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct McpServer {
     pub id: Uuid,
@@ -33,6 +35,7 @@ pub struct McpServer {
     pub enabled: bool,
 }
 
+#[allow(dead_code)] // non ancora usata nel PoC
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct Skill {
     pub id: Uuid,
