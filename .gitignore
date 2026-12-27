@@ -9,8 +9,10 @@ __pycache__/
 *.pyc
 .venv/
 
-# Output del simulatore
+# Output e configurazione locale del simulatore
 output.wav
+simulator/.device_config.json
+*.local.json
 
 # macOS
 .DS_Store

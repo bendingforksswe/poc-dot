@@ -22,6 +22,8 @@ pub struct Config {
     pub server_addr: String,
     pub db_url: String,
     pub vad_url: String,
+    pub vad_silence_ms: u64,
+    pub vad_no_speech_timeout_ms: u64,
     pub stt_url: String,
     pub tts_url: String,
     pub llm_mode: LlmMode,
@@ -42,6 +44,8 @@ impl Config {
                 "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot",
             ),
             vad_url: env_or("VAD_URL", "http://127.0.0.1:8001"),
+            vad_silence_ms: env_u64("VAD_SILENCE_MS", 1200),
+            vad_no_speech_timeout_ms: env_u64("VAD_NO_SPEECH_TIMEOUT_MS", 10_000),
             stt_url: env_or("STT_URL", "http://127.0.0.1:8002"),
             tts_url: env_or("TTS_URL", "http://127.0.0.1:8003"),
             llm_mode: LlmMode::from_env(&env_or("LLM_MODE", "auto")),
@@ -76,41 +80,46 @@ fn env_or(key: &str, default: &str) -> String {
         .unwrap_or_else(|| default.to_string())
 }
 
+fn env_u64(key: &str, default: u64) -> u64 {
+    env::var(key)
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|&v| v > 0)
+        .unwrap_or(default)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn auto_mode_uses_mock_when_key_empty() {
-        let cfg = Config {
+    fn sample_config(llm_mode: LlmMode, llm_api_key: &str) -> Config {
+        Config {
             server_addr: "0.0.0.0:8080".into(),
             db_url: "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot".into(),
             vad_url: "http://vad:8001".into(),
+            vad_silence_ms: 1200,
+            vad_no_speech_timeout_ms: 10_000,
             stt_url: "http://stt:8002".into(),
             tts_url: "http://tts:8003".into(),
-            llm_mode: LlmMode::Auto,
+            llm_mode,
             llm_base_url: "https://api.openai.com/v1".into(),
-            llm_api_key: String::new(),
+            llm_api_key: llm_api_key.into(),
             llm_model: "gpt-4o-mini".into(),
             llm_system_prompt: "test".into(),
-        };
+        }
+    }
+
+    #[test]
+    fn auto_mode_uses_mock_when_key_empty() {
+        let cfg = sample_config(LlmMode::Auto, "");
         assert!(cfg.use_mock_llm());
     }
 
     #[test]
     fn openai_mode_never_uses_mock() {
-        let cfg = Config {
-            server_addr: "0.0.0.0:8080".into(),
-            db_url: "postgres://fossdot:fossdot@127.0.0.1:5432/fossdot".into(),
-            vad_url: "http://vad:8001".into(),
-            stt_url: "http://stt:8002".into(),
-            tts_url: "http://tts:8003".into(),
-            llm_mode: LlmMode::OpenAi,
-            llm_base_url: "http://ollama:11434/v1".into(),
-            llm_api_key: String::new(),
-            llm_model: "llama3.2:3b".into(),
-            llm_system_prompt: "test".into(),
-        };
+        let mut cfg = sample_config(LlmMode::OpenAi, "");
+        cfg.llm_base_url = "http://ollama:11434/v1".into();
+        cfg.llm_model = "llama3.2:3b".into();
         assert!(!cfg.use_mock_llm());
     }
 }

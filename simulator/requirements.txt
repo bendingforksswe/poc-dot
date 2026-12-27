@@ -1,1 +1,4 @@
 websockets==14.1
+numpy>=1.26.0,<3
+sounddevice>=0.4.6
+pymicro-wakeword>=2.0.0

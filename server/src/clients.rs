@@ -27,6 +27,12 @@ pub struct VadResponse {
     pub trimmed_pcm_base64: String,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct VadStreamEvent {
+    pub speech_started: bool,
+    pub speech_ended: bool,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SttResponse {
     pub text: String,
@@ -70,6 +76,10 @@ impl ServiceClients {
         Self { http, config }
     }
 
+    pub fn vad_no_speech_timeout(&self) -> Duration {
+        Duration::from_millis(self.config.vad_no_speech_timeout_ms)
+    }
+
     pub async fn check_health(&self) -> HealthReport {
         let (vad, stt, tts) = tokio::join!(
             self.ping(&self.config.vad_url),
@@ -102,6 +112,68 @@ impl ServiceClients {
             Ok(resp) => resp.status().is_success(),
             Err(_) => false,
         }
+    }
+
+    pub async fn vad_stream_start(&self, session_id: &str) -> Result<(), String> {
+        let url = format!(
+            "{}/vad/stream/{session_id}/start?min_silence_ms={}",
+            self.config.vad_url.trim_end_matches('/'),
+            self.config.vad_silence_ms,
+        );
+        let resp = self
+            .http
+            .post(&url)
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+            .map_err(|e| format!("VAD stream start failed: {e}"))?;
+
+        if !resp.status().is_success() {
+            return Err(format!("VAD stream start returned HTTP {}", resp.status()));
+        }
+        Ok(())
+    }
+
+    pub async fn vad_stream_chunk(
+        &self,
+        session_id: &str,
+        pcm_bytes: &[u8],
+    ) -> Result<VadStreamEvent, String> {
+        let url = format!(
+            "{}/vad/stream/{session_id}/chunk?min_silence_ms={}",
+            self.config.vad_url.trim_end_matches('/'),
+            self.config.vad_silence_ms,
+        );
+        let resp = self
+            .http
+            .post(&url)
+            .header("Content-Type", "application/octet-stream")
+            .timeout(Duration::from_secs(5))
+            .body(pcm_bytes.to_vec())
+            .send()
+            .await
+            .map_err(|e| format!("VAD stream chunk failed: {e}"))?;
+
+        if !resp.status().is_success() {
+            return Err(format!("VAD stream chunk returned HTTP {}", resp.status()));
+        }
+
+        resp.json()
+            .await
+            .map_err(|e| format!("Invalid VAD stream JSON: {e}"))
+    }
+
+    pub async fn vad_stream_stop(&self, session_id: &str) {
+        let url = format!(
+            "{}/vad/stream/{session_id}",
+            self.config.vad_url.trim_end_matches('/'),
+        );
+        let _ = self
+            .http
+            .delete(&url)
+            .timeout(Duration::from_secs(3))
+            .send()
+            .await;
     }
 
     pub async fn run_vad(&self, pcm_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
@@ -159,7 +231,7 @@ impl ServiceClients {
     pub async fn run_llm(&self, user_text: &str) -> Result<String, String> {
         if self.config.use_mock_llm() {
             return Ok(format!(
-                "Modalità offline attiva. Ho ricevuto il tuo messaggio: {user_text}"
+                "Ho ricevuto il tuo messaggio che dice: {user_text}"
             ));
         }
 
