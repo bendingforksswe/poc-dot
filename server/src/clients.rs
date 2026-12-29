@@ -3,6 +3,7 @@ use std::time::Duration;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::config::Config;
 
@@ -32,6 +33,19 @@ pub struct SttResponse {
     pub text: String,
     #[allow(dead_code)]
     pub language: Option<String>,
+}
+
+#[derive(Debug)]
+pub enum ZitadelRegistrationError {
+    EmailAlreadyInUse,
+    PasswordRejected,
+    Unavailable,
+}
+
+#[derive(Debug, Deserialize)]
+struct ZitadelUserResponse {
+    #[serde(rename = "userId")]
+    user_id: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -229,5 +243,77 @@ impl ServiceClients {
             .await
             .map(|b| b.to_vec())
             .map_err(|e| format!("Failed reading TTS audio bytes: {e}"))
+    }
+
+    pub async fn register_zitadel_user(
+        &self,
+        first_name: &str,
+        last_name: &str,
+        email: &str,
+        password: &str,
+    ) -> Result<String, ZitadelRegistrationError> {
+        let token = tokio::fs::read_to_string(&self.config.zitadel_admin_token_path)
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "Unable to read Zitadel registration credentials");
+                ZitadelRegistrationError::Unavailable
+            })?;
+        let token = token.trim();
+        if token.is_empty() {
+            tracing::error!("Zitadel registration credentials are empty");
+            return Err(ZitadelRegistrationError::Unavailable);
+        }
+
+        let display_name = format!("{first_name} {last_name}");
+        let response = self
+            .http
+            .post(format!(
+                "{}/management/v1/users/human",
+                self.config.zitadel_api_url.trim_end_matches('/')
+            ))
+            .header("Host", &self.config.zitadel_api_host)
+            .bearer_auth(token)
+            .json(&json!({
+                "userName": email,
+                "profile": {
+                    "firstName": first_name,
+                    "lastName": last_name,
+                    "displayName": display_name
+                },
+                "email": {
+                    "email": email,
+                    "isEmailVerified": false
+                },
+                "initialPassword": password,
+                "initialPasswordChangeRequired": false
+            }))
+            .send()
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "Zitadel user creation request failed");
+                ZitadelRegistrationError::Unavailable
+            })?;
+
+        if response.status().is_success() {
+            let user: ZitadelUserResponse = response.json().await.map_err(|error| {
+                tracing::error!(%error, "Invalid response from Zitadel user creation");
+                ZitadelRegistrationError::Unavailable
+            })?;
+            if user.user_id.is_empty() {
+                tracing::error!("Zitadel user creation response did not contain a user ID");
+                return Err(ZitadelRegistrationError::Unavailable);
+            }
+            return Ok(user.user_id);
+        }
+
+        let status = response.status();
+        tracing::warn!(%status, "Zitadel rejected user registration");
+        match status {
+            reqwest::StatusCode::CONFLICT => Err(ZitadelRegistrationError::EmailAlreadyInUse),
+            reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::UNPROCESSABLE_ENTITY => {
+                Err(ZitadelRegistrationError::PasswordRejected)
+            }
+            _ => Err(ZitadelRegistrationError::Unavailable),
+        }
     }
 }

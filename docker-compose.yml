@@ -6,6 +6,10 @@ services:
     depends_on:
       server:
         condition: service_healthy
+      zitadel-bootstrap:
+        condition: service_completed_successfully
+    volumes:
+      - zitadel_auth_config:/usr/share/nginx/html/assets:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 60s
@@ -41,18 +45,184 @@ services:
       context: ./reverse_proxy
     ports:
       - "${PROXY_PORT:-8081}:80"
+      - "${ZITADEL_PORT:-8082}:8082"
     depends_on:
       dashboard:
         condition: service_healthy
       server:
         condition: service_healthy
+      zitadel:
+        condition: service_healthy
+      zitadel-login:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/health"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
     restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  zitadel-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${ZITADEL_DB_NAME}
+      POSTGRES_USER: ${ZITADEL_DB_ADMIN_USER}
+      POSTGRES_PASSWORD: ${ZITADEL_DB_ADMIN_PASSWORD}
+    volumes:
+      - zitadel_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ZITADEL_DB_ADMIN_USER:-postgres} -d ${ZITADEL_DB_NAME:-zitadel}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  zitadel-bootstrap-prep:
+    image: busybox:1.36
+    command: ["sh", "-c", "chmod 0777 /var/lib/zitadel /config"]
+    restart: "no"
+    volumes:
+      - zitadel_bootstrap:/var/lib/zitadel
+      - zitadel_auth_config:/config
+    networks:
+      - fossdot-net
+
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:${ZITADEL_VERSION}
+    command: "start-from-init --masterkeyFromEnv --tlsMode disabled"
+    environment:
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:-01234567890123456789012345678901}
+      ZITADEL_EXTERNALDOMAIN: ${ZITADEL_EXTERNALDOMAIN:-localhost}
+      ZITADEL_EXTERNALPORT: ${ZITADEL_EXTERNALPORT:-8082}
+      ZITADEL_EXTERNALSECURE: ${ZITADEL_EXTERNALSECURE:-false}
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:${ZITADEL_PORT:-8082}/ui/v2/login/
+      ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:${ZITADEL_PORT:-8082}/ui/v2/login/login?authRequest=
+      ZITADEL_OIDC_DEFAULTLOGOUTURLV2: http://localhost:${ZITADEL_PORT:-8082}/ui/v2/login/logout?post_logout_redirect=
+      ZITADEL_DATABASE_POSTGRES_HOST: zitadel-db
+      ZITADEL_DATABASE_POSTGRES_PORT: 5432
+      ZITADEL_DATABASE_POSTGRES_DATABASE: ${ZITADEL_DB_NAME:-zitadel}
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: ${ZITADEL_DB_USER}
+      ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ${ZITADEL_DB_PASSWORD}
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: ${ZITADEL_DB_ADMIN_USER}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD: ${ZITADEL_DB_ADMIN_PASSWORD}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: ${ZITADEL_ADMIN_USERNAME}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      ZITADEL_FIRSTINSTANCE_PATPATH: /var/lib/zitadel/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: zitadel-admin
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: FossDot Bootstrap
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2100-01-01T00:00:00Z"
+    depends_on:
+      zitadel-db:
+        condition: service_healthy
+      zitadel-bootstrap-prep:
+        condition: service_completed_successfully
+    volumes:
+      - ./zitadel/config-no-tls.yaml:/zitadel-config.yaml:ro
+      - zitadel_bootstrap:/var/lib/zitadel
+    healthcheck:
+      test: ["CMD", "/app/zitadel", "ready", "--config", "/zitadel-config.yaml"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - fossdot-net
+
+  zitadel-login:
+    image: ghcr.io/zitadel/zitadel-login:${ZITADEL_VERSION}
+    restart: unless-stopped
+    user: "0"
+    environment:
+      ZITADEL_API_URL: http://zitadel:8080
+      NEXT_PUBLIC_BASE_PATH: /ui/v2/login
+      ZITADEL_SERVICE_USER_TOKEN_FILE: /var/lib/zitadel/admin.pat
+      ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_SESSION_COOKIE_SECRET:-01234567890123456789012345678901}
+      CUSTOM_REQUEST_HEADERS: Host:localhost:8082,X-Forwarded-Proto:http
+    depends_on:
+      zitadel:
+        condition: service_healthy
+    volumes:
+      - zitadel_bootstrap:/var/lib/zitadel:ro
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "node /app/healthcheck.mjs http://localhost:3000/ui/v2/login/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - fossdot-net
+
+  zitadel-bootstrap:
+    image: curlimages/curl:8.12.1
+    restart: "no"
+    depends_on:
+      zitadel:
+        condition: service_healthy
+    volumes:
+      - zitadel_bootstrap:/var/lib/zitadel:ro
+      - zitadel_auth_config:/config
+    environment:
+      ZITADEL_URL: http://zitadel:8080
+      ZITADEL_DASHBOARD_REDIRECT_URI: http://localhost:${ZITADEL_DASHBOARD_PORT:-8081}/
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        until [ -s /var/lib/zitadel/admin.pat ]; do sleep 2; done
+        pat="$(cat /var/lib/zitadel/admin.pat)"
+        until curl -fsS -H "Host: localhost:8082" "$${ZITADEL_URL}/.well-known/openid-configuration" >/dev/null; do sleep 2; done
+
+        project_search="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects/_search" \
+          -H "Host: localhost:8082" \
+          -H "Authorization: Bearer $$pat" \
+          -H "Content-Type: application/json" \
+          --data-binary '{"query":{"limit":100},"queries":[{"nameQuery":{"name":"FossDot","method":"TEXT_QUERY_METHOD_EQUALS"}}]}')"
+        project_id="$$(printf '%s' "$$project_search" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -n 1)"
+        if [ -z "$$project_id" ]; then
+          project_response="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects" \
+            -H "Host: localhost:8082" \
+            -H "Authorization: Bearer $$pat" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"FossDot"}')"
+          project_id="$$(printf '%s' "$$project_response" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
+        fi
+        [ -n "$$project_id" ] || exit 1
+
+        app_search="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects/$$project_id/apps/_search" \
+          -H "Host: localhost:8082" \
+          -H "Authorization: Bearer $$pat" \
+          -H "Content-Type: application/json" \
+          --data-binary '{"query":{"limit":100}}')"
+        app_id="$$(printf '%s' "$$app_search" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -n 1)"
+        if [ -z "$$app_id" ]; then
+          app_response="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects/$$project_id/apps/oidc" \
+            -H "Host: localhost:8082" \
+            -H "Authorization: Bearer $$pat" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"FossDot Dashboard","redirectUris":["http://localhost:8081/"],"responseTypes":["OIDC_RESPONSE_TYPE_CODE"],"grantTypes":["OIDC_GRANT_TYPE_AUTHORIZATION_CODE","OIDC_GRANT_TYPE_REFRESH_TOKEN"],"appType":"OIDC_APP_TYPE_WEB","authMethodType":"OIDC_AUTH_METHOD_TYPE_NONE","postLogoutRedirectUris":["http://localhost:8081/"],"devMode":true}')"
+          app_id="$$(printf '%s' "$$app_response" | sed -n 's/.*"appId":"\([^"]*\)".*/\1/p')"
+        fi
+        [ -n "$$app_id" ] || exit 1
+
+        app_details="$$(curl -fsS -H "Host: localhost:8082" -H "Authorization: Bearer $$pat" \
+          "$${ZITADEL_URL}/management/v1/projects/$$project_id/apps/$$app_id")"
+        client_id="$$(printf '%s' "$$app_details" | sed -n 's/.*"clientId":"\([^"]*\)".*/\1/p')"
+        [ -n "$$client_id" ] || exit 1
+
+        printf '{"issuer":"http://localhost:8082","clientId":"%s","redirectUri":"%s","postLogoutRedirectUri":"%s"}\n' \
+          "$$client_id" "$$ZITADEL_DASHBOARD_REDIRECT_URI" "$$ZITADEL_DASHBOARD_REDIRECT_URI" >/config/auth-config.json.tmp
+        mv -f /config/auth-config.json.tmp /config/auth-config.json
     networks:
       - fossdot-net
   
@@ -63,6 +233,9 @@ services:
       SERVER_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info,fossdot_server=debug}
       DB_URL: postgres://${POSTGRES_USER:-fossdot}:${POSTGRES_PASSWORD:-fossdot}@postgres:5432/${POSTGRES_DB:-fossdot}
+      ZITADEL_API_URL: http://zitadel:8080
+      ZITADEL_API_HOST: localhost:8082
+      ZITADEL_ADMIN_TOKEN_PATH: /var/lib/zitadel/admin.pat
       VAD_URL: http://vad:8001
       STT_URL: http://stt:8002
       TTS_URL: http://tts:8003
@@ -73,6 +246,8 @@ services:
       LLM_SYSTEM_PROMPT: ${LLM_SYSTEM_PROMPT:-Sei FossDot, un assistente vocale domestico conciso e utile in italiano.}
     ports:
       - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      - zitadel_bootstrap:/var/lib/zitadel:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -84,6 +259,10 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      zitadel:
+        condition: service_healthy
+      zitadel-bootstrap:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
       interval: 10s
@@ -174,6 +353,9 @@ volumes:
   tts_models:
   ollama_data:
   postgres_data:
+  zitadel_db_data:
+  zitadel_bootstrap:
+  zitadel_auth_config:
 
 networks:
   fossdot-net:

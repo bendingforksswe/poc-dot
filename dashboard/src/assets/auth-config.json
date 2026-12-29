@@ -1,0 +1,5 @@
+{
+  "issuer": "http://localhost:8082",
+  "clientId": "405876298938843144",
+  "redirectUri": "http://localhost:8081/"
+}

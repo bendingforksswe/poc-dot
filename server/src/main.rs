@@ -6,10 +6,11 @@ mod ws;
 use axum::{
     extract::{Path, State, WebSocketUpgrade},
     http::StatusCode,
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     routing::{delete, get, post, put},
     Json, Router,
 };
+use serde::{Deserialize, Serialize};
 use tower_http::trace::TraceLayer;
 use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
@@ -44,6 +45,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/health", get(health_handler))
+        .route("/auth/register", post(register_handler))
         .route("/ws", get(ws_handler))
         .route("/users", get(db_users_handler))
         .route("/users/user/:id", get(db_user_handler))
@@ -89,6 +91,99 @@ async fn health_handler(State(state): State<AppState>) -> impl IntoResponse {
         StatusCode::SERVICE_UNAVAILABLE
     };
     (status, Json(report))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RegistrationInput {
+    first_name: String,
+    last_name: String,
+    email: String,
+    password: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RegistrationResponse {
+    user_id: String,
+}
+
+#[derive(Serialize)]
+struct RegistrationErrorResponse {
+    error: &'static str,
+}
+
+async fn register_handler(
+    State(state): State<AppState>,
+    Json(input): Json<RegistrationInput>,
+) -> Response {
+    let first_name = input.first_name.trim();
+    let last_name = input.last_name.trim();
+    let email = input.email.trim();
+
+    if first_name.is_empty()
+        || first_name.chars().count() > 100
+        || last_name.is_empty()
+        || last_name.chars().count() > 100
+        || !valid_email(email)
+        || input.password.chars().count() < 8
+        || input.password.chars().count() > 256
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(RegistrationErrorResponse {
+                error: "Enter valid names and email, and a password of at least 8 characters.",
+            }),
+        )
+            .into_response();
+    }
+
+    match state
+        .clients
+        .register_zitadel_user(first_name, last_name, email, &input.password)
+        .await
+    {
+        Ok(user_id) => {
+            (StatusCode::CREATED, Json(RegistrationResponse { user_id })).into_response()
+        }
+        Err(clients::ZitadelRegistrationError::EmailAlreadyInUse) => (
+            StatusCode::CONFLICT,
+            Json(RegistrationErrorResponse {
+                error: "An account with this email already exists.",
+            }),
+        )
+            .into_response(),
+        Err(clients::ZitadelRegistrationError::PasswordRejected) => (
+            StatusCode::BAD_REQUEST,
+            Json(RegistrationErrorResponse {
+                error: "The password does not meet Zitadel's password policy.",
+            }),
+        )
+            .into_response(),
+        Err(clients::ZitadelRegistrationError::Unavailable) => (
+            StatusCode::BAD_GATEWAY,
+            Json(RegistrationErrorResponse {
+                error: "Account registration is temporarily unavailable.",
+            }),
+        )
+            .into_response(),
+    }
+}
+
+fn valid_email(email: &str) -> bool {
+    if email.len() > 254 || email.chars().any(char::is_whitespace) {
+        return false;
+    }
+
+    let mut parts = email.split('@');
+    let local = parts.next().unwrap_or_default();
+    let domain = parts.next().unwrap_or_default();
+    !local.is_empty()
+        && !domain.is_empty()
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && domain.contains('.')
+        && parts.next().is_none()
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
@@ -188,4 +283,23 @@ async fn db_messages_handler(State(state): State<AppState>) -> impl IntoResponse
 async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
     info!("Shutdown signal received");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_email;
+
+    #[test]
+    fn accepts_basic_email_addresses() {
+        assert!(valid_email("person@example.com"));
+    }
+
+    #[test]
+    fn rejects_malformed_email_addresses() {
+        assert!(!valid_email("person"));
+        assert!(!valid_email("@example.com"));
+        assert!(!valid_email("person@example"));
+        assert!(!valid_email("person@exa mple.com"));
+        assert!(!valid_email("person@example.com@other.com"));
+    }
 }

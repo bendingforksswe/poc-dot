@@ -9,7 +9,7 @@ import { User } from '../model/user';
 @Service()
 export class DataService {
 
-    private readonly endpoint: string = "http://localhost:8081/api";
+    private readonly endpoint: string = "/api";
 
     private readonly http: HttpClient = inject(HttpClient);
 

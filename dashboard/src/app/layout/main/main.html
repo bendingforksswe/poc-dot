@@ -3,6 +3,11 @@
     <div class="logo" aria-label="Fossdot dashboard">
       <span class="logo-name">FossDot Dashboard</span>
     </div>
+    @if (authenticated) {
+      <button mat-button type="button" (click)="logout()">
+        Logout
+      </button>
+    }
   </mat-toolbar>
 
   <mat-sidenav-container class="dashboard-body">

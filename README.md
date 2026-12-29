@@ -50,6 +50,32 @@ Questo ambiente dimostra l'integrazione end-to-end delle tecnologie scelte per i
    {"status":"ok","vad":true,"stt":true,"tts":true,"llm_mode":"mock"}
    ```
 
+## Zitadel identity provider
+
+Lo stack include un'istanza locale di Zitadel e il relativo database PostgreSQL. All'avvio:
+
+```bash
+docker compose up --build
+```
+
+- Zitadel console: `http://localhost:8082`
+- Utente iniziale: il valore di `ZITADEL_ADMIN_USERNAME` (`admin` come default)
+- Password iniziale: il valore di `ZITADEL_ADMIN_PASSWORD` (`Password1!` come default)
+- Dashboard: `http://localhost:8081`
+
+All'avvio iniziale, Compose crea automaticamente:
+
+- il progetto `FossDot`;
+- l'applicazione OIDC `FossDot Dashboard`;
+- il client ID pubblicato in `dashboard/src/assets/auth-config.json`.
+- il servizio Zitadel Login v2 per le pagine di accesso.
+
+L'applicazione usa Authorization Code + PKCE con redirect URI `http://localhost:8081/` e post logout redirect URI `http://localhost:8081/`. Per usare porte o domini diversi, aggiornare `.env`, `ZITADEL_DASHBOARD_PORT` e il bootstrap OIDC in `docker-compose.yml`.
+
+Impostare `ZITADEL_SESSION_COOKIE_SECRET` in `.env` con un valore casuale di almeno 32 caratteri prima di un deployment non locale.
+
+La pagina `/register` crea gli utenti nell'istanza Zitadel tramite il server Rust; le credenziali amministrative non vengono inviate al browser. Gli indirizzi email vengono creati come non verificati. Configurare il servizio email e le policy di verifica di Zitadel per abilitare la verifica dell'indirizzo prima dell'accesso.
+
 ## Test end-to-end con il simulatore client (senza hardware ESP32)
 
 In attesa dei microcontrollori ESP32-S3, `simulator/simulate.py` simula il client WebSocket del dispositivo:

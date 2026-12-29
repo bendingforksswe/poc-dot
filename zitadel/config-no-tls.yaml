@@ -1,0 +1,31 @@
+ExternalDomain: localhost
+ExternalPort: 8082
+ExternalSecure: false
+
+TLS:
+  Enabled: false
+
+Database:
+  Postgres:
+    Host: zitadel-db
+    Port: 5432
+    Database: zitadel
+    User:
+      Username: zitadel
+      Password: zitadel
+      SSL:
+        Mode: disable
+    Admin:
+      Username: postgres
+      Password: postgres
+      SSL:
+        Mode: disable
+
+FirstInstance:
+  Org:
+    Name: FossDot
+    Human:
+      UserName: zitadel-admin
+      FirstName: Admin
+      LastName: FossDot
+      Password: ChangeMeNow!2026
