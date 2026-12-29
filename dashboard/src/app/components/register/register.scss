@@ -33,6 +33,10 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+#register-title {
+  margin-bottom: 1em;
+}
+
 form,
 mat-form-field {
   display: block;
@@ -45,9 +49,45 @@ mat-form-field {
   gap: 12px;
 }
 
+.password-requirements {
+  display: grid;
+  gap: 6px;
+  margin: -4px 0 16px;
+  padding: 0;
+  list-style: none;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 13px;
+}
+
+.password-requirements li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.requirement-indicator {
+  width: 16px;
+  text-align: center;
+  color: var(--mat-sys-error);
+}
+
+.password-requirements li.met,
+.password-requirements li.met .requirement-indicator {
+  color: var(--mat-sys-primary);
+}
+
+.requirement-status {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .register-error {
   margin: 4px 0 16px;
-  color: var(--mat-sys-error);
+  padding: 12px 14px;
+  border: 1px solid var(--mat-sys-error);
+  border-radius: 8px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
 }
 
 .register-success {

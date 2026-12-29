@@ -24,7 +24,7 @@ export class Login {
   private readonly auth = inject(AuthService);
 
   readonly form = new FormGroup({
-    username: new FormControl('', {
+    email: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -45,9 +45,9 @@ export class Login {
 
     this.submitting = true;
     this.error = '';
-    const { username, password } = this.form.getRawValue();
+    const { email, password } = this.form.getRawValue();
 
-    this.auth.login(username, password).subscribe({
+    this.auth.login(email, password).subscribe({
       next: () => {
         this.submitting = false;
       },

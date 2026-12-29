@@ -1,19 +1,18 @@
 <main class="login-page">
   <section class="login-card" aria-labelledby="login-title">
-    <h1 id="login-title">FossDot Dashboard</h1>
-    <p>Sign in to continue</p>
+    <h1 id="login-title">FossDot sign-in</h1>
 
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-form-field appearance="outline">
-        <mat-label>Username</mat-label>
+        <mat-label>Email</mat-label>
         <input
           matInput
-          formControlName="username"
-          autocomplete="username"
+          formControlName="email"
+          autocomplete="email"
           [disabled]="submitting"
         />
-        @if (form.controls.username.touched && form.controls.username.hasError('required')) {
-          <mat-error>Username is required</mat-error>
+        @if (form.controls.email.touched && form.controls.email.hasError('required')) {
+          <mat-error>Email is required</mat-error>
         }
       </mat-form-field>
 
