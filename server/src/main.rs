@@ -7,7 +7,7 @@ use axum::{
     extract::{Path, State, WebSocketUpgrade},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{delete, get, post, put},
+    routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -46,6 +46,8 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health_handler))
         .route("/auth/register", post(register_handler))
+        .route("/auth/login", post(login_handler))
+        .route("/auth/logout", post(logout_handler))
         .route("/ws", get(ws_handler))
         .route("/users", get(db_users_handler))
         .route("/users/user/:id", get(db_user_handler))
@@ -111,6 +113,80 @@ struct RegistrationResponse {
 #[derive(Serialize)]
 struct RegistrationErrorResponse {
     error: &'static str,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoginInput {
+    email: String,
+    password: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LogoutInput {
+    session_id: String,
+    session_token: String,
+}
+
+#[derive(Serialize)]
+struct LoginErrorResponse {
+    error: &'static str,
+}
+
+async fn login_handler(State(state): State<AppState>, Json(input): Json<LoginInput>) -> Response {
+    let email = input.email.trim();
+    if !valid_email(email) || input.password.is_empty() || input.password.chars().count() > 256 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(LoginErrorResponse {
+                error: "Enter a valid email and password.",
+            }),
+        )
+            .into_response();
+    }
+
+    match state
+        .clients
+        .login_zitadel_user(email, &input.password)
+        .await
+    {
+        Ok(session) => (StatusCode::OK, Json(session)).into_response(),
+        Err(clients::ZitadelLoginError::InvalidCredentials) => (
+            StatusCode::UNAUTHORIZED,
+            Json(LoginErrorResponse {
+                error: "Invalid email or password.",
+            }),
+        )
+            .into_response(),
+        Err(clients::ZitadelLoginError::Unavailable) => (
+            StatusCode::BAD_GATEWAY,
+            Json(LoginErrorResponse {
+                error: "Sign-in is temporarily unavailable.",
+            }),
+        )
+            .into_response(),
+    }
+}
+
+async fn logout_handler(State(state): State<AppState>, Json(input): Json<LogoutInput>) -> Response {
+    if input.session_id.is_empty()
+        || input.session_id.len() > 128
+        || !input.session_id.bytes().all(|byte| byte.is_ascii_digit())
+        || input.session_token.is_empty()
+        || input.session_token.len() > 1024
+    {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+
+    match state
+        .clients
+        .logout_zitadel_user(&input.session_id, &input.session_token)
+        .await
+    {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(()) => StatusCode::BAD_GATEWAY.into_response(),
+    }
 }
 
 async fn register_handler(

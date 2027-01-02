@@ -6,10 +6,6 @@ services:
     depends_on:
       server:
         condition: service_healthy
-      zitadel-bootstrap:
-        condition: service_completed_successfully
-    volumes:
-      - zitadel_auth_config:/usr/share/nginx/html/assets:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 60s
@@ -85,11 +81,10 @@ services:
 
   zitadel-bootstrap-prep:
     image: busybox:1.36
-    command: ["sh", "-c", "chmod 0777 /var/lib/zitadel /config"]
+    command: ["sh", "-c", "chmod 0777 /var/lib/zitadel"]
     restart: "no"
     volumes:
       - zitadel_bootstrap:/var/lib/zitadel
-      - zitadel_auth_config:/config
     networks:
       - fossdot-net
 
@@ -171,58 +166,8 @@ services:
         condition: service_healthy
     volumes:
       - zitadel_bootstrap:/var/lib/zitadel:ro
-      - zitadel_auth_config:/config
-    environment:
-      ZITADEL_URL: http://zitadel:8080
-      ZITADEL_DASHBOARD_REDIRECT_URI: http://localhost:${ZITADEL_DASHBOARD_PORT:-8081}/
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        until [ -s /var/lib/zitadel/admin.pat ]; do sleep 2; done
-        pat="$(cat /var/lib/zitadel/admin.pat)"
-        until curl -fsS -H "Host: localhost:8082" "$${ZITADEL_URL}/.well-known/openid-configuration" >/dev/null; do sleep 2; done
-
-        project_search="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects/_search" \
-          -H "Host: localhost:8082" \
-          -H "Authorization: Bearer $$pat" \
-          -H "Content-Type: application/json" \
-          --data-binary '{"query":{"limit":100},"queries":[{"nameQuery":{"name":"FossDot","method":"TEXT_QUERY_METHOD_EQUALS"}}]}')"
-        project_id="$$(printf '%s' "$$project_search" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -n 1)"
-        if [ -z "$$project_id" ]; then
-          project_response="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects" \
-            -H "Host: localhost:8082" \
-            -H "Authorization: Bearer $$pat" \
-            -H "Content-Type: application/json" \
-            -d '{"name":"FossDot"}')"
-          project_id="$$(printf '%s' "$$project_response" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
-        fi
-        [ -n "$$project_id" ] || exit 1
-
-        app_search="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects/$$project_id/apps/_search" \
-          -H "Host: localhost:8082" \
-          -H "Authorization: Bearer $$pat" \
-          -H "Content-Type: application/json" \
-          --data-binary '{"query":{"limit":100}}')"
-        app_id="$$(printf '%s' "$$app_search" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -n 1)"
-        if [ -z "$$app_id" ]; then
-          app_response="$$(curl -fsS -X POST "$${ZITADEL_URL}/management/v1/projects/$$project_id/apps/oidc" \
-            -H "Host: localhost:8082" \
-            -H "Authorization: Bearer $$pat" \
-            -H "Content-Type: application/json" \
-            -d '{"name":"FossDot Dashboard","redirectUris":["http://localhost:8081/"],"responseTypes":["OIDC_RESPONSE_TYPE_CODE"],"grantTypes":["OIDC_GRANT_TYPE_AUTHORIZATION_CODE","OIDC_GRANT_TYPE_REFRESH_TOKEN"],"appType":"OIDC_APP_TYPE_WEB","authMethodType":"OIDC_AUTH_METHOD_TYPE_NONE","postLogoutRedirectUris":["http://localhost:8081/"],"devMode":true}')"
-          app_id="$$(printf '%s' "$$app_response" | sed -n 's/.*"appId":"\([^"]*\)".*/\1/p')"
-        fi
-        [ -n "$$app_id" ] || exit 1
-
-        app_details="$$(curl -fsS -H "Host: localhost:8082" -H "Authorization: Bearer $$pat" \
-          "$${ZITADEL_URL}/management/v1/projects/$$project_id/apps/$$app_id")"
-        client_id="$$(printf '%s' "$$app_details" | sed -n 's/.*"clientId":"\([^"]*\)".*/\1/p')"
-        [ -n "$$client_id" ] || exit 1
-
-        printf '{"issuer":"http://localhost:8082","clientId":"%s","redirectUri":"%s","postLogoutRedirectUri":"%s"}\n' \
-          "$$client_id" "$$ZITADEL_DASHBOARD_REDIRECT_URI" "$$ZITADEL_DASHBOARD_REDIRECT_URI" >/config/auth-config.json.tmp
-        mv -f /config/auth-config.json.tmp /config/auth-config.json
+      - ./zitadel/bootstrap.sh:/scripts/bootstrap.sh:ro
+    entrypoint: ["/bin/sh", "/scripts/bootstrap.sh"]
     networks:
       - fossdot-net
   
@@ -355,7 +300,6 @@ volumes:
   postgres_data:
   zitadel_db_data:
   zitadel_bootstrap:
-  zitadel_auth_config:
 
 networks:
   fossdot-net:

@@ -9,7 +9,7 @@
           matInput
           formControlName="email"
           autocomplete="email"
-          [disabled]="submitting"
+          [disabled]="submitting()"
         />
         @if (form.controls.email.touched && form.controls.email.hasError('required')) {
           <mat-error>Email is required</mat-error>
@@ -23,19 +23,19 @@
           type="password"
           formControlName="password"
           autocomplete="current-password"
-          [disabled]="submitting"
+          [disabled]="submitting()"
         />
         @if (form.controls.password.touched && form.controls.password.hasError('required')) {
           <mat-error>Password is required</mat-error>
         }
       </mat-form-field>
 
-      @if (error) {
-        <div class="login-error" role="alert">{{ error }}</div>
+      @if (error()) {
+        <div class="login-error" role="alert">{{ error() }}</div>
       }
 
-      <button mat-flat-button type="submit" [disabled]="submitting">
-        @if (submitting) {
+      <button mat-flat-button type="submit" [disabled]="submitting()">
+        @if (submitting()) {
           <mat-spinner diameter="18" aria-label="Signing in" />
         } @else {
           Sign in

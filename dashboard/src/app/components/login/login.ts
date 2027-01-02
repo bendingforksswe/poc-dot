@@ -1,10 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth-service';
 
 @Component({
@@ -22,6 +22,8 @@ import { AuthService } from '../../services/auth-service';
 })
 export class Login {
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly form = new FormGroup({
     email: new FormControl('', {
@@ -34,27 +36,34 @@ export class Login {
     }),
   });
 
-  submitting = false;
-  error = '';
+  submitting = signal(false);
+  error = signal('');
 
   submit(): void {
-    if (this.form.invalid || this.submitting) {
+    if (this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
       return;
     }
 
-    this.submitting = true;
-    this.error = '';
+    this.submitting.set(true);
+    this.error.set('');
     const { email, password } = this.form.getRawValue();
 
     this.auth.login(email, password).subscribe({
       next: () => {
-        this.submitting = false;
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/';
+        this.router.navigateByUrl(returnUrl).catch((error: unknown) => {
+          console.error(error);
+          this.error.set('You are signed in, but the dashboard could not be opened.');
+          this.submitting.set(false);
+        });
       },
       error: (error) => {
         console.error(error);
-        this.error = 'Unable to start sign-in.';
-        this.submitting = false;
+        this.error.set(error.status === 401
+          ? 'Invalid email or password.'
+          : 'Unable to sign in right now.');
+        this.submitting.set(false);
       }
     });
   }

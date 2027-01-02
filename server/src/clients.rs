@@ -42,10 +42,64 @@ pub enum ZitadelRegistrationError {
     Unavailable,
 }
 
+#[derive(Debug)]
+pub enum ZitadelLoginError {
+    InvalidCredentials,
+    Unavailable,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZitadelLoginResult {
+    pub session_id: String,
+    pub session_token: String,
+    pub user: AuthenticatedUser,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthenticatedUser {
+    pub subject: String,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub preferred_username: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 struct ZitadelUserResponse {
     #[serde(rename = "userId")]
     user_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ZitadelSessionCreated {
+    session_id: String,
+    session_token: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct ZitadelSessionResponse {
+    session: ZitadelSession,
+}
+
+#[derive(Debug, Deserialize)]
+struct ZitadelSession {
+    factors: Option<ZitadelSessionFactors>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ZitadelSessionFactors {
+    user: Option<ZitadelUserFactor>,
+    password: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ZitadelUserFactor {
+    id: String,
+    login_name: Option<String>,
+    display_name: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -315,5 +369,136 @@ impl ServiceClients {
             }
             _ => Err(ZitadelRegistrationError::Unavailable),
         }
+    }
+
+    pub async fn login_zitadel_user(
+        &self,
+        email: &str,
+        password: &str,
+    ) -> Result<ZitadelLoginResult, ZitadelLoginError> {
+        let token = self.read_zitadel_admin_token().await?;
+        let base_url = self.config.zitadel_api_url.trim_end_matches('/');
+        let response = self
+            .http
+            .post(format!("{base_url}/v2/sessions"))
+            .header("Host", &self.config.zitadel_api_host)
+            .bearer_auth(&token)
+            .json(&json!({
+                "checks": {
+                    "user": { "loginName": email },
+                    "password": { "password": password }
+                },
+                "lifetime": "28800s"
+            }))
+            .send()
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "Zitadel login request failed");
+                ZitadelLoginError::Unavailable
+            })?;
+
+        if !response.status().is_success() {
+            let status = response.status();
+            tracing::warn!(%status, "Zitadel rejected login");
+            return match status {
+                reqwest::StatusCode::BAD_REQUEST
+                | reqwest::StatusCode::UNAUTHORIZED
+                | reqwest::StatusCode::NOT_FOUND => Err(ZitadelLoginError::InvalidCredentials),
+                _ => Err(ZitadelLoginError::Unavailable),
+            };
+        }
+
+        let session: ZitadelSessionCreated = response.json().await.map_err(|error| {
+            tracing::error!(%error, "Invalid response from Zitadel session creation");
+            ZitadelLoginError::Unavailable
+        })?;
+        if session.session_id.is_empty() || session.session_token.is_empty() {
+            tracing::error!("Zitadel session response omitted its ID or token");
+            return Err(ZitadelLoginError::Unavailable);
+        }
+
+        let response = self
+            .http
+            .get(format!("{base_url}/v2/sessions/{}", session.session_id))
+            .header("Host", &self.config.zitadel_api_host)
+            .bearer_auth(&token)
+            .send()
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "Unable to verify the created Zitadel session");
+                ZitadelLoginError::Unavailable
+            })?;
+        if !response.status().is_success() {
+            let status = response.status();
+            tracing::error!(%status, "Unable to verify the created Zitadel session");
+            return Err(ZitadelLoginError::Unavailable);
+        }
+
+        let details: ZitadelSessionResponse = response.json().await.map_err(|error| {
+            tracing::error!(%error, "Invalid response from Zitadel session lookup");
+            ZitadelLoginError::Unavailable
+        })?;
+        let factors = details
+            .session
+            .factors
+            .ok_or(ZitadelLoginError::Unavailable)?;
+        let user = factors.user.ok_or(ZitadelLoginError::Unavailable)?;
+        if factors.password.is_none() || user.id.is_empty() {
+            tracing::error!("Zitadel session is missing required authentication factors");
+            return Err(ZitadelLoginError::Unavailable);
+        }
+
+        Ok(ZitadelLoginResult {
+            session_id: session.session_id,
+            session_token: session.session_token,
+            user: AuthenticatedUser {
+                subject: user.id,
+                name: user.display_name,
+                email: user.login_name.clone(),
+                preferred_username: user.login_name,
+            },
+        })
+    }
+
+    pub async fn logout_zitadel_user(
+        &self,
+        session_id: &str,
+        session_token: &str,
+    ) -> Result<(), ()> {
+        let response = self
+            .http
+            .delete(format!(
+                "{}/v2/sessions/{session_id}",
+                self.config.zitadel_api_url.trim_end_matches('/')
+            ))
+            .header("Host", &self.config.zitadel_api_host)
+            .bearer_auth(session_token)
+            .json(&json!({ "sessionToken": session_token }))
+            .send()
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "Zitadel logout request failed");
+            })?;
+        if !response.status().is_success() {
+            let status = response.status();
+            tracing::warn!(%status, "Zitadel rejected session termination");
+            return Err(());
+        }
+        Ok(())
+    }
+
+    async fn read_zitadel_admin_token(&self) -> Result<String, ZitadelLoginError> {
+        let token = tokio::fs::read_to_string(&self.config.zitadel_admin_token_path)
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "Unable to read Zitadel service credentials");
+                ZitadelLoginError::Unavailable
+            })?;
+        let token = token.trim().to_string();
+        if token.is_empty() {
+            tracing::error!("Zitadel service credentials are empty");
+            return Err(ZitadelLoginError::Unavailable);
+        }
+        Ok(token)
     }
 }

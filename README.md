@@ -63,14 +63,7 @@ docker compose up --build
 - Password iniziale: il valore di `ZITADEL_ADMIN_PASSWORD` (`Password1!` come default)
 - Dashboard: `http://localhost:8081`
 
-All'avvio iniziale, Compose crea automaticamente:
-
-- il progetto `FossDot`;
-- l'applicazione OIDC `FossDot Dashboard`;
-- il client ID pubblicato in `dashboard/src/assets/auth-config.json`.
-- il servizio Zitadel Login v2 per le pagine di accesso.
-
-L'applicazione usa Authorization Code + PKCE con redirect URI `http://localhost:8081/` e post logout redirect URI `http://localhost:8081/`. Per usare porte o domini diversi, aggiornare `.env`, `ZITADEL_DASHBOARD_PORT` e il bootstrap OIDC in `docker-compose.yml`.
+Il dashboard autentica email e password direttamente tramite la Session API di Zitadel: l'utente resta sulla pagina di accesso del dashboard e, dopo l'autenticazione, viene portato alla pagina principale. Il token amministrativo usato dal server per verificare le credenziali non viene inviato al browser. Le sessioni di accesso hanno una durata di otto ore.
 
 Impostare `ZITADEL_SESSION_COOKIE_SECRET` in `.env` con un valore casuale di almeno 32 caratteri prima di un deployment non locale.
 
